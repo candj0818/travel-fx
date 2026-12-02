@@ -71,6 +71,21 @@ header h1{margin:0;font-size:19px;font-weight:700;letter-spacing:-.01em;color:#2
 .mine{font-weight:700;color:#9a4d12}
 .cursor{display:inline-block;width:2px;height:.85em;background:#1f2224;margin-left:2px;vertical-align:-2px;animation:blink 1s steps(1) infinite}
 @keyframes blink{50%{opacity:0}}
+.nb{font:800 15px var(--f-num);color:#2a2d2f;border:1.5px solid #8f9497;border-radius:9px;width:44px;height:34px;justify-self:end;
+  background:linear-gradient(180deg,#f2f3f4,#d6d9db)}
+.nb.on{background:var(--active);color:#fff;border-color:var(--active)}
+.splitbar{display:flex;align-items:center;gap:10px;padding:8px max(14px,env(safe-area-inset-right,0px)) 8px max(14px,env(safe-area-inset-left,0px));
+  border-bottom:1px solid #b9bcbe;font-weight:700;color:#2a2d2f}
+.splitbar .lbl{flex:1;min-width:0;font-size:15px}
+.splitbar .lbl small{display:block;font-size:11px;font-weight:500;color:var(--muted)}
+.step{display:flex;align-items:center;gap:6px}
+.step button{width:40px;height:40px;border-radius:10px;font:500 26px var(--f-num);line-height:1;
+  background:linear-gradient(180deg,#dad8d0,#b7b5ad);border:1px solid #8e8d88;box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 2px 0 #57585a}
+.step button:active{transform:translateY(1px)}
+.step output{min-width:52px;text-align:center;font:700 22px var(--f-num)}
+.step output small{font-size:13px;font-weight:600}
+.splitoff{padding:8px 10px;border-radius:9px;font-size:13px;color:var(--muted);border:1px solid #b9bcbe}
+.per{font-weight:700;color:#9a4d12}
 .manage-wrap{padding:12px max(14px,env(safe-area-inset-right,0px)) 4px max(14px,env(safe-area-inset-left,0px))}
 .manage-btn{width:100%;height:56px;border-radius:12px;background:linear-gradient(180deg,#eef1f3,#dfe4e8);
   border:1px solid #f7f9fa;box-shadow:0 1px 2px rgba(0,0,0,.2);font-size:20px;font-weight:600;color:#2a2d2f;
@@ -140,8 +155,13 @@ header h1{margin:0;font-size:19px;font-weight:700;letter-spacing:-.01em;color:#2
     <svg viewBox="0 0 24 24" fill="none" stroke="#2a2d2f" stroke-width="2.4" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
   </button>
   <div class="t"><h1>여행 환율</h1><div class="stamp" id="stamp">환율 불러오는 중…</div></div>
-  <span></span>
+  <button class="hb nb" id="splitBtn" aria-label="1/N 나누기">1/N</button>
 </header>
+<div class="splitbar metal" id="splitBar" hidden>
+  <div class="lbl">1/N 나누기<small>아래 금액은 모두 1인당 금액</small></div>
+  <div class="step"><button id="nMinus" aria-label="인원 줄이기">−</button><output id="nOut" class="num">2<small>명</small></output><button id="nPlus" aria-label="인원 늘리기">+</button></div>
+  <button class="splitoff" id="splitOff">끄기</button>
+</div>
 
 <main id="list" aria-live="polite"></main>
 
@@ -193,6 +213,8 @@ let mine  = store.get("mine", {});                     // {CODE: 1 CODE 당 원�
 let active = store.get("active", list[1]||list[0]);
 let expr  = store.get("expr", "100000");
 if(!list.includes(active)) active = list[0];
+let splitN = store.get("split", 0);   // 0이면 끔
+let lastN = store.get("splitLast", 2);
 let fresh = true;   // 다음 숫자 입력 시 기존 값 덮어쓰기
 
 /* ---------- 환율 ---------- */
@@ -283,8 +305,12 @@ function render(){
   let h="";
   for(const c of list){
     const [flag,name]=CUR[c]; const on=c===active;
-    const shown = on ? (hasOp(expr)?fmt(v,c):fmtExpr(expr)) : fmt(convert(v,active,c),c);
-    const ex = on && hasOp(expr) ? `<div class="expr num">${esc(fmtExpr(expr))}</div>` : "";
+    const n = splitN>1 ? splitN : 1;
+    const shown = on ? (hasOp(expr)?fmt(v,c):fmtExpr(expr)) : fmt(convert(v/n,active,c),c);
+    let exTxt = on && hasOp(expr) ? esc(fmtExpr(expr)) : "";
+    if(n>1) exTxt = on ? `${exTxt?exTxt+" · ":""}<span class="per">÷ ${n}명 = ${esc(fmt(v/n,c))}</span>`
+                       : `<span class="per">1인당 · ${n}명</span>`;
+    const ex = exTxt ? `<div class="expr num">${exTxt}</div>` : "";
     const len = shown.length, sz = len>17?" s3":len>14?" s2":len>11?" s1":"";
     const txt = on&&fresh ? `<mark>${esc(shown)}</mark>` : esc(shown) + (on?'<span class="cursor"></span>':"");
     h+=`<div class="row${on?" on":""}" data-c="${c}">
@@ -315,6 +341,17 @@ document.getElementById("padWrap").addEventListener("click",e=>{
 });
 document.getElementById("handle").addEventListener("click",()=>document.getElementById("padWrap").classList.toggle("min"));
 document.getElementById("menu").addEventListener("click",()=>openManage());
+function setSplit(n){
+  splitN=n; if(n>1){lastN=n;store.set("splitLast",n)} store.set("split",n);
+  document.getElementById("splitBar").hidden=!(n>1);
+  document.getElementById("splitBtn").classList.toggle("on",n>1);
+  document.getElementById("nOut").firstChild.nodeValue=String(n>1?n:lastN);
+  render();
+}
+document.getElementById("splitBtn").addEventListener("click",()=>setSplit(splitN>1?0:lastN));
+document.getElementById("splitOff").addEventListener("click",()=>setSplit(0));
+document.getElementById("nMinus").addEventListener("click",()=>setSplit(Math.max(2,splitN-1)));
+document.getElementById("nPlus").addEventListener("click",()=>setSplit(Math.min(99,splitN+1)));
 listEl.addEventListener("click",e=>{
   const p=e.target.closest("[data-pick]"); if(p){openPicker(p.dataset.pick);return}
   if(e.target.closest("#manage")){openManage();return}
@@ -414,7 +451,7 @@ let tt;function toast(m){clearTimeout(tt);document.querySelectorAll(".toast").fo
   const d=document.createElement("div");d.className="toast";d.textContent=m;document.body.appendChild(d);tt=setTimeout(()=>d.remove(),1800)}
 
 /* ---------- 시작 ---------- */
-render();
+setSplit(splitN);
 const checked=store.get("checked",0);
 if(Date.now()-checked>30*60*1000||!store.get("rates",null)) fetchRates(false);
 if("serviceWorker" in navigator && location.protocol==="https:") navigator.serviceWorker.register("sw.js").catch(()=>{});
