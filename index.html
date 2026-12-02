@@ -90,10 +90,10 @@ header h1{margin:0;font-size:19px;font-weight:700;letter-spacing:-.01em;color:#2
 .k:active{transform:translateY(2px);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 1px 0 #57585a}
 .k.c{background:linear-gradient(180deg,#f29a92,#e2766d 60%,#d4655d);border-color:#b2504a}
 .k.rf{background:linear-gradient(180deg,#d3d9e3,#b9c1cd 60%,#a9b2bf);border-color:#7f8794}
-.k.rf svg{width:44%;height:auto}
-.k.op{grid-row:span 2;background:linear-gradient(180deg,#f6c08e,#eea56c 60%,#e39459);border-color:#b8703c;
-  font-weight:500;font-size:clamp(30px,4.6vh,40px);display:grid;grid-template-columns:1fr 1fr;align-content:center;justify-items:center;gap:0 2px;padding:0 10px}
-.k.bk svg{width:42%;height:auto}
+.k.rf svg{width:30px;height:30px;display:block;margin:auto}
+.opgrid{grid-row:span 2;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:8px}
+.k.op{background:linear-gradient(180deg,#f6c08e,#eea56c 60%,#e39459);border-color:#b8703c;font-weight:500;font-size:clamp(26px,4vh,34px)}
+.k.bk svg{width:32px;height:32px;display:block;margin:auto}
 .spin svg{animation:spin 1s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 .ops{position:absolute;left:12px;right:12px;top:-64px;display:grid;grid-template-columns:repeat(5,1fr);gap:8px;padding:8px;border-radius:14px;
@@ -152,13 +152,10 @@ header h1{margin:0;font-size:19px;font-weight:700;letter-spacing:-.01em;color:#2
     <button class="k" data-k="7">7</button><button class="k" data-k="8">8</button><button class="k" data-k="9">9</button>
     <button class="k rf" data-k="refresh" id="refresh" aria-label="환율 새로고침"><svg viewBox="0 0 24 24" fill="none" stroke="#1d1f20" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.3-4.3L4 9"/><path d="M4 4v5h5"/><path d="M4 13a8 8 0 0 0 14.3 4.3L20 15"/><path d="M20 20v-5h-5"/></svg></button>
     <button class="k" data-k="4">4</button><button class="k" data-k="5">5</button><button class="k" data-k="6">6</button>
-    <button class="k op" data-k="ops" aria-label="사칙연산"><span>+</span><span>−</span><span>×</span><span>÷</span></button>
+    <div class="opgrid"><button class="k op" data-k="+" aria-label="더하기">+</button><button class="k op" data-k="-" aria-label="빼기">−</button><button class="k op" data-k="*" aria-label="곱하기">×</button><button class="k op" data-k="/" aria-label="나누기">÷</button></div>
     <button class="k" data-k="1">1</button><button class="k" data-k="2">2</button><button class="k" data-k="3">3</button>
     <button class="k" data-k="0">0</button><button class="k" data-k=".">.</button>
     <button class="k bk" data-k="back" aria-label="지우기"><svg viewBox="0 0 24 24"><path d="M22 5H9L2 12l7 7h13z" fill="#1d1f20"/><path d="M12.5 9l6 6M18.5 9l-6 6" stroke="#d6d4cc" stroke-width="2.4" stroke-linecap="round"/></svg></button>
-  </div>
-  <div class="ops" id="ops" hidden>
-    <button data-k="+">+</button><button data-k="-">−</button><button data-k="*">×</button><button data-k="/">÷</button><button data-k="=">=</button>
   </div>
 </div>
 
@@ -313,15 +310,10 @@ function updateStamp(){
 }
 
 /* ---------- 이벤트 ---------- */
-const opsEl=document.getElementById("ops");
 document.getElementById("padWrap").addEventListener("click",e=>{
-  const b=e.target.closest("[data-k]"); if(!b)return; const k=b.dataset.k;
-  if(k==="ops"){opsEl.hidden=!opsEl.hidden;return}
-  if(k==="refresh")return;
-  if(!opsEl.hidden)opsEl.hidden=true;
-  press(k);
+  const b=e.target.closest("[data-k]"); if(!b||b.dataset.k==="refresh")return; press(b.dataset.k);
 });
-document.getElementById("handle").addEventListener("click",()=>{document.getElementById("padWrap").classList.toggle("min");opsEl.hidden=true});
+document.getElementById("handle").addEventListener("click",()=>document.getElementById("padWrap").classList.toggle("min"));
 document.getElementById("menu").addEventListener("click",()=>openManage());
 listEl.addEventListener("click",e=>{
   const p=e.target.closest("[data-pick]"); if(p){openPicker(p.dataset.pick);return}
