@@ -85,7 +85,7 @@ header h1{margin:0;font-size:19px;font-weight:700;letter-spacing:-.01em;color:#2
 .step output{min-width:52px;text-align:center;font:700 22px var(--f-num)}
 .step output small{font-size:13px;font-weight:600}
 .splitoff{padding:8px 10px;border-radius:9px;font-size:13px;color:var(--muted);border:1px solid #b9bcbe}
-.per{font-weight:700;color:#9a4d12}
+.per{font-weight:700;color:#9a4d12;font-size:12.5px}
 .manage-wrap{padding:12px max(14px,env(safe-area-inset-right,0px)) 4px max(14px,env(safe-area-inset-left,0px))}
 .manage-btn{width:100%;height:56px;border-radius:12px;background:linear-gradient(180deg,#eef1f3,#dfe4e8);
   border:1px solid #f7f9fa;box-shadow:0 1px 2px rgba(0,0,0,.2);font-size:20px;font-weight:600;color:#2a2d2f;
@@ -158,7 +158,7 @@ header h1{margin:0;font-size:19px;font-weight:700;letter-spacing:-.01em;color:#2
   <button class="hb nb" id="splitBtn" aria-label="1/N 나누기">1/N</button>
 </header>
 <div class="splitbar metal" id="splitBar" hidden>
-  <div class="lbl">1/N 나누기<small>아래 금액은 모두 1인당 금액</small></div>
+  <div class="lbl">1/N 나누기<small>주황 글씨가 1인당 금액</small></div>
   <div class="step"><button id="nMinus" aria-label="인원 줄이기">−</button><output id="nOut" class="num">2<small>명</small></output><button id="nPlus" aria-label="인원 늘리기">+</button></div>
   <button class="splitoff" id="splitOff">끄기</button>
 </div>
@@ -306,10 +306,9 @@ function render(){
   for(const c of list){
     const [flag,name]=CUR[c]; const on=c===active;
     const n = splitN>1 ? splitN : 1;
-    const shown = on ? (hasOp(expr)?fmt(v,c):fmtExpr(expr)) : fmt(convert(v/n,active,c),c);
+    const shown = on ? (hasOp(expr)?fmt(v,c):fmtExpr(expr)) : fmt(convert(v,active,c),c);
     let exTxt = on && hasOp(expr) ? esc(fmtExpr(expr)) : "";
-    if(n>1) exTxt = on ? `${exTxt?exTxt+" · ":""}<span class="per">÷ ${n}명 = ${esc(fmt(v/n,c))}</span>`
-                       : `<span class="per">1인당 · ${n}명</span>`;
+    if(n>1) exTxt = `${exTxt?exTxt+" · ":""}<span class="per">÷ ${n}명 = ${esc(fmt(on?v/n:convert(v/n,active,c),c))}</span>`;
     const ex = exTxt ? `<div class="expr num">${exTxt}</div>` : "";
     const len = shown.length, sz = len>17?" s3":len>14?" s2":len>11?" s1":"";
     const txt = on&&fresh ? `<mark>${esc(shown)}</mark>` : esc(shown) + (on?'<span class="cursor"></span>':"");
