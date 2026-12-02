@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>여행 환율</title>
 <meta name="description" content="여행지에서 여러 통화를 한 번에 비교하는 환율 계산기">
-<meta name="theme-color" content="#13202b">
+<meta name="theme-color" content="#d4d7d9">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="여행 환율">
@@ -14,135 +14,152 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
 <style>
-/* 한 화면 앱: 위 통화 목록(스크롤) + 아래 고정 키패드. 여권 잉크색 + 황동색 포인트 */
+/* 원래 앱처럼: 브러시드 메탈 머리줄 · 연한 청회색 통화 띠(선택 줄은 진한 슬레이트) · 입체 키패드. 한 가지 밝은 화면으로 고정 */
 :root{
-  --bg:#e9eef2; --surface:#ffffff; --surface-2:#f4f7f9; --ink:#13202b; --muted:#5d6b78;
-  --line:#d5dde4; --accent:#b8761f; --accent-soft:#f6e7cf; --active:#13202b; --active-fg:#ffffff;
-  --key:#ffffff; --key-fg:#13202b; --key-op:#f6e7cf; --key-op-fg:#7a4a0c; --key-c:#fbe3e0; --key-c-fg:#a3271a;
-  --warn:#a3271a; --ok:#2f7a4d; --shadow:0 1px 0 rgba(19,32,43,.08);
-  --f-ui:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;
-  --f-num:"SF Pro Display",-apple-system,"Roboto","Segoe UI",system-ui,sans-serif;
+  --metal:#dadcdd; --metal-line:rgba(255,255,255,.35); --band:#c3d1db; --band-line:#b3c2cd;
+  --field:#e3e5e6; --field-on:#9ccbe0; --sel:#6fa7c2; --active:#3d4950; --active-fg:#ffffff;
+  --ink:#232628; --muted:#5f6b74; --line:#b9c3ca; --bg:#c3d1db; --surface:#eef1f3; --surface-2:#e1e6ea;
+  --accent:#e58d4f; --key-op:#f1b07a; --key-op-fg:#3b2410;
+  --f-ui:"Roboto","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",-apple-system,system-ui,sans-serif;
+  --f-num:"Roboto",-apple-system,"SF Pro Display","Segoe UI",system-ui,sans-serif;
   color-scheme:light;
 }
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
-  --bg:#0c141a; --surface:#16212a; --surface-2:#1c2832; --ink:#e8eef3; --muted:#8c9bab;
-  --line:#26333e; --accent:#e0a04a; --accent-soft:#3a2b16; --active:#e8eef3; --active-fg:#0c141a;
-  --key:#1c2832; --key-fg:#e8eef3; --key-op:#3a2b16; --key-op-fg:#f2c07a; --key-c:#3d1d1a; --key-c-fg:#ff9b8f;
-  --warn:#ff9b8f; --ok:#7fd3a0; --shadow:none; color-scheme:dark}}
-:root[data-theme="dark"]{
-  --bg:#0c141a; --surface:#16212a; --surface-2:#1c2832; --ink:#e8eef3; --muted:#8c9bab;
-  --line:#26333e; --accent:#e0a04a; --accent-soft:#3a2b16; --active:#e8eef3; --active-fg:#0c141a;
-  --key:#1c2832; --key-fg:#e8eef3; --key-op:#3a2b16; --key-op-fg:#f2c07a; --key-c:#3d1d1a; --key-c-fg:#ff9b8f;
-  --warn:#ff9b8f; --ok:#7fd3a0; --shadow:none; color-scheme:dark}
-
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
 html,body{height:100%;margin:0}
-body{background:var(--bg);color:var(--ink);font:15px/1.4 var(--f-ui);overflow:hidden;
-  display:flex;flex-direction:column;
-  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
-  user-select:none;-webkit-user-select:none}
+body{background:var(--band);color:var(--ink);font:15px/1.4 var(--f-ui);overflow:hidden;display:flex;flex-direction:column;
+  padding-bottom:env(safe-area-inset-bottom,0px);user-select:none;-webkit-user-select:none}
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
-button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button:focus-visible,input:focus-visible{outline:2px solid var(--sel);outline-offset:2px}
 .num{font-family:var(--f-num);font-variant-numeric:tabular-nums}
+.metal{background-color:var(--metal);
+  background-image:repeating-linear-gradient(180deg,var(--metal-line) 0 1px,transparent 1px 3px),linear-gradient(180deg,#e6e8e9,#cfd2d4)}
 
 /* 머리줄 */
-header{display:flex;align-items:center;gap:10px;padding:10px max(16px,env(safe-area-inset-right,0px)) 8px max(16px,env(safe-area-inset-left,0px))}
-header h1{margin:0;font-size:19px;font-weight:800;letter-spacing:-.02em}
-.stamp{flex:1;min-width:0;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.stamp b{font-weight:600}
-.stamp.stale b{color:var(--warn)}
-.icon-btn{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--surface);box-shadow:var(--shadow)}
-.icon-btn svg{width:20px;height:20px}
-.spin svg{animation:spin 1s linear infinite}
-@keyframes spin{to{transform:rotate(360deg)}}
+header{display:grid;grid-template-columns:48px 1fr 48px;align-items:center;
+  padding:calc(6px + env(safe-area-inset-top,0px)) max(8px,env(safe-area-inset-right,0px)) 6px max(8px,env(safe-area-inset-left,0px));
+  border-bottom:1px solid #b9bcbe;box-shadow:0 1px 0 rgba(255,255,255,.6) inset}
+header .t{text-align:center;min-width:0}
+header h1{margin:0;font-size:19px;font-weight:700;letter-spacing:-.01em;color:#2a2d2f}
+.stamp{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stamp.stale b{color:#b3261e}
+.hb{width:44px;height:44px;display:grid;place-items:center;border-radius:10px}
+.hb svg{width:26px;height:26px}
+.hb:active{background:rgba(0,0,0,.06)}
 
-/* 통화 목록 */
-#list{flex:1;min-height:0;overflow-y:auto;padding:2px max(12px,env(safe-area-inset-right,0px)) 10px max(12px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:6px;overscroll-behavior:contain}
-.row{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:10px;padding:10px 12px;border-radius:16px;background:var(--surface);box-shadow:var(--shadow);min-height:64px}
+/* 통화 띠 */
+#list{flex:1;min-height:0;overflow-y:auto;background:var(--band);overscroll-behavior:contain;padding-bottom:10px}
+.row{display:grid;grid-template-columns:auto auto 1fr;align-items:center;gap:12px;
+  padding:9px max(14px,env(safe-area-inset-right,0px)) 9px max(14px,env(safe-area-inset-left,0px))}
 .row.on{background:var(--active);color:var(--active-fg)}
-.cur{display:flex;align-items:center;gap:8px;padding:4px 2px;border-radius:10px}
-.flag{font-size:28px;line-height:1;width:34px;text-align:center}
-.code{font-weight:800;font-size:18px;letter-spacing:.02em;line-height:1.1}
-.cname{font-size:11px;color:var(--muted);line-height:1.2;max-width:72px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.row.on .cname{color:inherit;opacity:.7}
-.cur .caret{font-size:10px;opacity:.5}
-.val{min-width:0;text-align:right;display:flex;flex-direction:column;align-items:flex-end}
-.amt{font-size:26px;font-weight:600;letter-spacing:-.01em;line-height:1.15;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.row.on .amt{color:var(--accent)}
-.expr{font-size:13px;opacity:.75;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-height:0}
-.unit{font-size:11.5px;color:var(--muted);white-space:nowrap}
-.row.on .unit{color:inherit;opacity:.65}
-.mine{display:inline-block;font-size:10px;font-weight:700;color:var(--key-op-fg);background:var(--key-op);border-radius:6px;padding:1px 5px;margin-right:4px;vertical-align:1px}
-.cursor{display:inline-block;width:2px;height:.9em;background:currentColor;margin-left:2px;vertical-align:-2px;animation:blink 1s steps(1) infinite}
+.flag{width:54px;height:36px;border-radius:3px;overflow:hidden;display:grid;place-items:center;background:#f4f4f4;
+  box-shadow:0 2px 3px rgba(0,0,0,.35),0 0 0 1px rgba(0,0,0,.08);flex:none}
+.flag img{width:100%;height:100%;object-fit:cover;display:block}
+.cur{display:flex;align-items:center;gap:8px;min-width:96px;padding:4px 0}
+.code{font-weight:700;font-size:28px;letter-spacing:-.01em;line-height:1}
+.caret{width:0;height:0;border-left:8px solid transparent;border-right:8px solid transparent;border-top:9px solid currentColor;opacity:.75}
+.field{position:relative;min-width:0;height:52px;border-radius:6px;background:linear-gradient(180deg,#d8dadb,var(--field) 25%);
+  box-shadow:inset 0 1px 2px rgba(0,0,0,.28),0 1px 0 rgba(255,255,255,.5);
+  display:flex;align-items:center;justify-content:flex-end;padding:0 8px;overflow:hidden}
+.row.on .field{background:var(--field-on);box-shadow:inset 0 1px 3px rgba(0,0,0,.35)}
+.amt{font-size:29px;font-weight:500;color:#1f2224;white-space:nowrap;letter-spacing:-.01em}
+.amt.s1{font-size:24px}.amt.s2{font-size:20px}.amt.s3{font-size:17px}
+.amt mark{background:var(--sel);color:#10202a;padding:0 2px}
+.unit{position:absolute;left:7px;top:3px;font-size:10px;color:#6b767e;white-space:nowrap;pointer-events:none}
+.row.on .unit{color:#2c4a59}
+.expr{position:absolute;left:7px;bottom:3px;font-size:11px;color:#2c4a59;white-space:nowrap;max-width:calc(100% - 14px);overflow:hidden;text-overflow:ellipsis}
+.mine{font-weight:700;color:#9a4d12}
+.cursor{display:inline-block;width:2px;height:.85em;background:#1f2224;margin-left:2px;vertical-align:-2px;animation:blink 1s steps(1) infinite}
 @keyframes blink{50%{opacity:0}}
-.manage-btn{margin-top:4px;padding:12px;border-radius:14px;border:1.5px dashed var(--line);color:var(--muted);font-weight:600}
+.manage-wrap{padding:12px max(14px,env(safe-area-inset-right,0px)) 4px max(14px,env(safe-area-inset-left,0px))}
+.manage-btn{width:100%;height:56px;border-radius:12px;background:linear-gradient(180deg,#eef1f3,#dfe4e8);
+  border:1px solid #f7f9fa;box-shadow:0 1px 2px rgba(0,0,0,.2);font-size:20px;font-weight:600;color:#2a2d2f;
+  display:flex;align-items:center;justify-content:center;gap:10px}
+.manage-btn svg{width:26px;height:26px}
 
 /* 키패드 */
-#pad{flex:none;background:var(--surface-2);border-top:1px solid var(--line);padding:8px max(10px,env(safe-area-inset-right,0px)) 8px max(10px,env(safe-area-inset-left,0px));
-  display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
-.k{height:clamp(46px,7.2vh,62px);border-radius:14px;background:var(--key);color:var(--key-fg);font-family:var(--f-num);font-size:24px;font-weight:500;box-shadow:var(--shadow)}
-.k:active{transform:scale(.96);filter:brightness(.93)}
-.k.op{background:var(--key-op);color:var(--key-op-fg);font-size:24px;font-weight:600}
-.k.c{background:var(--key-c);color:var(--key-c-fg);font-weight:700;font-size:20px}
-.k.eq{background:var(--active);color:var(--active-fg)}
-.k svg{width:24px;height:24px;vertical-align:middle}
+#padWrap{flex:none;border-radius:22px 22px 0 0;box-shadow:0 -2px 6px rgba(0,0,0,.18);position:relative;margin-top:-14px;z-index:2}
+.handle{display:block;width:100%;height:24px;position:relative}
+.handle::after{content:"";position:absolute;left:50%;top:10px;width:36px;height:4px;margin-left:-18px;border-radius:2px;background:#8f9497}
+#pad{display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(4,clamp(52px,8vh,66px));gap:clamp(8px,1.5vh,12px) 12px;
+  padding:0 max(12px,env(safe-area-inset-right,0px)) 12px max(12px,env(safe-area-inset-left,0px))}
+#padWrap.min #pad{display:none}
+.k{border-radius:10px;font-family:var(--f-num);font-weight:300;font-size:clamp(38px,6vh,50px);color:#1d1f20;line-height:1;
+  background:linear-gradient(180deg,#dad8d0 0%,#c9c7bf 55%,#b7b5ad 100%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 3px 0 #57585a,0 4px 4px rgba(0,0,0,.25);border:1px solid #8e8d88}
+.k:active{transform:translateY(2px);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 1px 0 #57585a}
+.k.c{background:linear-gradient(180deg,#f29a92,#e2766d 60%,#d4655d);border-color:#b2504a}
+.k.rf{background:linear-gradient(180deg,#d3d9e3,#b9c1cd 60%,#a9b2bf);border-color:#7f8794}
+.k.rf svg{width:44%;height:auto}
+.k.op{grid-row:span 2;background:linear-gradient(180deg,#f6c08e,#eea56c 60%,#e39459);border-color:#b8703c;
+  font-weight:500;font-size:clamp(30px,4.6vh,40px);display:grid;grid-template-columns:1fr 1fr;align-content:center;justify-items:center;gap:0 2px;padding:0 10px}
+.k.bk svg{width:42%;height:auto}
+.spin svg{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.ops{position:absolute;left:12px;right:12px;top:-64px;display:grid;grid-template-columns:repeat(5,1fr);gap:8px;padding:8px;border-radius:14px;
+  background:#4a5157;box-shadow:0 4px 10px rgba(0,0,0,.35)}
+.ops button{height:48px;border-radius:9px;background:linear-gradient(180deg,#f6c08e,#e39459);font:500 28px var(--f-num);color:#2a1606}
+.ops button[data-k="="]{background:linear-gradient(180deg,#e8ecef,#c4cbd1)}
 
 /* 바텀시트 */
-.sheet-bg{position:fixed;inset:0;background:rgba(5,10,14,.45);z-index:20;display:flex;align-items:flex-end;justify-content:center}
-.sheet{background:var(--bg);width:100%;max-width:560px;max-height:88%;border-radius:20px 20px 0 0;display:flex;flex-direction:column;
+.sheet-bg{position:fixed;inset:0;background:rgba(10,14,18,.45);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.sheet{width:100%;max-width:560px;max-height:88%;border-radius:20px 20px 0 0;display:flex;flex-direction:column;
   padding:8px max(16px,env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));animation:up .18s ease-out}
 @keyframes up{from{transform:translateY(30px);opacity:.4}}
-.grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:2px auto 8px}
-.sheet h2{margin:0 0 4px;font-size:18px}
+.grab{width:36px;height:4px;border-radius:2px;background:#8f9497;margin:4px auto 10px}
+.sheet h2{margin:0 0 4px;font-size:19px}
 .sheet .sub{margin:0 0 10px;font-size:13px;color:var(--muted)}
 .sheet-head{display:flex;align-items:center;gap:8px}
 .sheet-head h2{flex:1}
-.done{padding:8px 14px;border-radius:10px;background:var(--active);color:var(--active-fg);font-weight:700}
-.search{width:100%;padding:11px 12px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;margin-bottom:8px;user-select:text}
-.scroll{overflow-y:auto;min-height:0;flex:1;display:flex;flex-direction:column;gap:4px}
-.item{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:12px;background:var(--surface);text-align:left;width:100%}
-.item .flag{font-size:24px;width:30px}
+.done{padding:9px 16px;border-radius:10px;background:var(--active);color:#fff;font-weight:700}
+.search{width:100%;padding:11px 12px;border-radius:8px;border:0;background:var(--field);box-shadow:inset 0 1px 2px rgba(0,0,0,.25);color:var(--ink);font:inherit;margin-bottom:8px;user-select:text}
+.scroll{overflow-y:auto;min-height:0;flex:1;display:flex;flex-direction:column;gap:1px;border-radius:10px}
+.item{display:flex;align-items:center;gap:12px;padding:9px 10px;background:var(--band);text-align:left;width:100%}
+.item .flag{width:42px;height:28px}
 .item .nm{flex:1;min-width:0}
+.item .nm b{font-size:18px}
 .item .nm small{display:block;color:var(--muted);font-size:12px}
-.item.sel{outline:2px solid var(--accent)}
-.mini{width:34px;height:34px;border-radius:10px;background:var(--surface-2);display:grid;place-items:center;font-size:16px}
-.mini:disabled{opacity:.3}
-.tag{font-size:12px;color:var(--accent);font-weight:700}
-.sec{font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.06em;margin:10px 2px 4px}
-.rate-in{display:flex;align-items:center;gap:8px;margin:6px 0 10px;flex-wrap:wrap}
-.rate-in input{flex:1;min-width:120px;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:600 20px var(--f-num);text-align:right;user-select:text}
+.item.sel{background:var(--active);color:#fff}.item.sel small{color:#c9d3da}
+.mini{width:36px;height:36px;border-radius:8px;background:linear-gradient(180deg,#eef1f3,#d5dbe0);box-shadow:0 1px 2px rgba(0,0,0,.25);display:grid;place-items:center;font-size:16px}
+.mini:disabled{opacity:.35}
+.tag{font-size:12px;color:#9a4d12;font-weight:700}
+.sec{font-size:12px;font-weight:700;color:#3d4950;letter-spacing:.04em;margin:12px 2px 6px}
+.rate-in{display:flex;align-items:center;gap:8px;margin:6px 0 12px;flex-wrap:wrap}
+.rate-in input{flex:1;min-width:120px;padding:12px;border-radius:6px;border:0;background:var(--field-on);box-shadow:inset 0 1px 3px rgba(0,0,0,.35);color:var(--ink);font:500 24px var(--f-num);text-align:right;user-select:text}
 .btn-row{display:flex;gap:8px}
-.btn{flex:1;padding:12px;border-radius:12px;background:var(--surface);font-weight:700}
-.btn.pri{background:var(--active);color:var(--active-fg)}
-.hint{font-size:12.5px;color:var(--muted);margin:0 0 8px}
-.toast{position:fixed;left:50%;bottom:calc(30% + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--active);color:var(--active-fg);padding:9px 14px;border-radius:10px;font-size:13px;z-index:30;pointer-events:none;max-width:calc(100% - 32px)}
+.btn{flex:1;padding:13px;border-radius:10px;background:linear-gradient(180deg,#eef1f3,#d5dbe0);box-shadow:0 1px 2px rgba(0,0,0,.25);font-weight:700}
+.btn.pri{background:var(--active);color:#fff}
+.hint{font-size:13px;color:var(--muted);margin:0 0 8px}
+.toast{position:fixed;left:50%;bottom:calc(40% + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:rgba(40,46,50,.92);color:#fff;padding:9px 14px;border-radius:10px;font-size:13px;z-index:30;pointer-events:none;max-width:calc(100% - 32px)}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
-<header>
-  <h1>여행 환율</h1>
-  <div class="stamp" id="stamp">환율 불러오는 중…</div>
-  <button class="icon-btn" id="refresh" aria-label="환율 새로고침">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 4v5h-5"/></svg>
+<header class="metal">
+  <button class="hb" id="menu" aria-label="통화 관리 열기">
+    <svg viewBox="0 0 24 24" fill="none" stroke="#2a2d2f" stroke-width="2.4" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
   </button>
+  <div class="t"><h1>여행 환율</h1><div class="stamp" id="stamp">환율 불러오는 중…</div></div>
+  <span></span>
 </header>
 
 <main id="list" aria-live="polite"></main>
 
-<div id="pad" role="group" aria-label="숫자 키패드">
-  <button class="k c" data-k="C">C</button>
-  <button class="k" data-k="7">7</button><button class="k" data-k="8">8</button><button class="k" data-k="9">9</button>
-  <button class="k op" data-k="/" aria-label="나누기">÷</button>
-  <button class="k" data-k="back" aria-label="지우기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 5H9l-6 7 6 7h12z"/><path d="M17 9l-6 6M11 9l6 6"/></svg></button>
-  <button class="k" data-k="4">4</button><button class="k" data-k="5">5</button><button class="k" data-k="6">6</button>
-  <button class="k op" data-k="*" aria-label="곱하기">×</button>
-  <button class="k op" data-k="000" style="font-size:18px">000</button>
-  <button class="k" data-k="1">1</button><button class="k" data-k="2">2</button><button class="k" data-k="3">3</button>
-  <button class="k op" data-k="-" aria-label="빼기">−</button>
-  <button class="k eq" data-k="=" aria-label="계산">=</button>
-  <button class="k" data-k="0">0</button><button class="k" data-k="00" style="font-size:20px">00</button><button class="k" data-k=".">.</button>
-  <button class="k op" data-k="+" aria-label="더하기">+</button>
+<div id="padWrap" class="metal">
+  <button class="handle" id="handle" aria-label="키패드 접기/펼치기"></button>
+  <div id="pad" role="group" aria-label="숫자 키패드">
+    <button class="k c" data-k="C">C</button>
+    <button class="k" data-k="7">7</button><button class="k" data-k="8">8</button><button class="k" data-k="9">9</button>
+    <button class="k rf" data-k="refresh" id="refresh" aria-label="환율 새로고침"><svg viewBox="0 0 24 24" fill="none" stroke="#1d1f20" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.3-4.3L4 9"/><path d="M4 4v5h5"/><path d="M4 13a8 8 0 0 0 14.3 4.3L20 15"/><path d="M20 20v-5h-5"/></svg></button>
+    <button class="k" data-k="4">4</button><button class="k" data-k="5">5</button><button class="k" data-k="6">6</button>
+    <button class="k op" data-k="ops" aria-label="사칙연산"><span>+</span><span>−</span><span>×</span><span>÷</span></button>
+    <button class="k" data-k="1">1</button><button class="k" data-k="2">2</button><button class="k" data-k="3">3</button>
+    <button class="k" data-k="0">0</button><button class="k" data-k=".">.</button>
+    <button class="k bk" data-k="back" aria-label="지우기"><svg viewBox="0 0 24 24"><path d="M22 5H9L2 12l7 7h13z" fill="#1d1f20"/><path d="M12.5 9l6 6M18.5 9l-6 6" stroke="#d6d4cc" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+  </div>
+  <div class="ops" id="ops" hidden>
+    <button data-k="+">+</button><button data-k="-">−</button><button data-k="*">×</button><button data-k="/">÷</button><button data-k="=">=</button>
+  </div>
 </div>
 
 <div id="sheetRoot"></div>
@@ -163,6 +180,7 @@ const CUR = {
   RUB:["🇷🇺","러시아 루블",2], ZAR:["🇿🇦","남아공 랜드",2], GEL:["🇬🇪","조지아 라리",2]
 };
 const HOME = "KRW";
+const flagImg = c => `<img src="flags/${c.slice(0,2).toLowerCase()}.png" alt="" loading="lazy">`;
 
 /* 내장 환율(첫 실행·오프라인용) — 1 USD 당 단위 */
 const SEED = /*SEED*/{"time":1796169752000,"rates":{"USD":1,"AED":3.6725,"AFN":66.860331,"ALL":82.27726,"AMD":360.003759,"ANG":1.79,"AOA":930.141076,"ARS":1619.2463,"AUD":1.508735,"AWG":1.79,"AZN":1.700958,"BAM":1.798084,"BBD":2,"BDT":125.670408,"BGN":1.798084,"BHD":0.376,"BIF":3009.554097,"BMD":1,"BND":1.291886,"BOB":11.910393,"BRL":5.566386,"BSD":1,"BTN":92.597883,"BWP":14.579481,"BYN":3.006458,"BZD":2,"CAD":1.426232,"CDF":2274.781974,"CHF":0.845483,"CLF":0.026201,"CLP":1035.636781,"CNH":6.663421,"CNY":6.677358,"COP":3511.605373,"CRC":444.019116,"CUP":24,"CVE":101.371667,"CZK":22.390126,"DJF":177.721,"DKK":6.852968,"DOP":60.522289,"DZD":137.623213,"EGP":54.078397,"ERN":15,"ETB":161.674076,"EUR":0.919351,"FJD":2.299185,"FKP":0.767412,"FOK":6.852961,"GBP":0.767414,"GEL":2.590066,"GGP":0.767412,"GHS":11.913538,"GIP":0.767412,"GMD":74.807612,"GNF":8855.18397,"GTQ":7.653669,"GYD":209.162662,"HKD":7.838694,"HNL":26.915914,"HRK":6.926811,"HTG":131.178381,"HUF":338.99227,"IDR":18359.474467,"ILS":3.250861,"IMP":0.767412,"INR":92.593225,"IQD":1515.411233,"IRR":1863813.819082,"ISK":125.833589,"JEP":0.767412,"JMD":158.208448,"JOD":0.709,"JPY":160.36042,"KES":130.166041,"KGS":87.46425,"KHR":4067.825502,"KID":1.508011,"KMF":452.288496,"KRW":1327.176888,"KWD":0.309457,"KYD":0.833333,"KZT":454.057844,"LAK":22445.288954,"LBP":89500,"LKR":332.751125,"LRD":164.035336,"LSL":17.401984,"LYD":6.480163,"MAD":10.072848,"MDL":18.4557,"MGA":4602.813552,"MKD":56.02582,"MMK":2102.450259,"MNT":3590.544573,"MOP":8.073756,"MRU":40.765495,"MUR":47.126097,"MVR":15.446516,"MWK":1744.735711,"MXN":19.645526,"MYR":4.132666,"MZN":63.714824,"NAD":17.401984,"NGN":1366.701409,"NIO":36.837454,"NOK":9.81403,"NPR":148.156612,"NZD":1.844156,"OMR":0.384497,"PAB":1,"PEN":3.478704,"PGK":4.555742,"PHP":63.865069,"PKR":276.750176,"PLN":4.084623,"PYG":6384.997412,"QAR":3.64,"RON":4.902216,"RSD":107.856972,"RUB":82.781655,"RWF":1482.434338,"SAR":3.75,"SBD":8.056859,"SCR":14.0986,"SDG":449.133784,"SEK":10.297565,"SGD":1.2919,"SHP":0.767412,"SLE":22.966494,"SLL":22966.494237,"SOS":571.427925,"SRD":37.421435,"SSP":6100.884332,"STN":22.523973,"SYP":121.778272,"SZL":17.401984,"THB":33.896646,"TJS":9.289759,"TMT":3.499971,"TND":3.074352,"TOP":2.430985,"TRY":50.838001,"TTD":6.755285,"TVD":1.508011,"TWD":32.903759,"TZS":2679.955766,"UAH":45.155332,"UGX":4192.801514,"UYU":40.73759,"UZS":11987.899916,"VES":932.0864,"VND":25971.157624,"VUV":121.865417,"WST":2.805705,"XAF":603.051328,"XCD":2.7,"XCG":1.79,"XDR":0.744745,"XOF":603.051328,"XPF":109.707376,"YER":236.736572,"ZAR":17.402059,"ZMW":20.968134,"ZWG":26.589,"ZWL":26.589}}/*END*/;
@@ -270,18 +288,18 @@ function render(){
     const [flag,name]=CUR[c]; const on=c===active;
     const shown = on ? (hasOp(expr)?fmt(v,c):fmtExpr(expr)) : fmt(convert(v,active,c),c);
     const ex = on && hasOp(expr) ? `<div class="expr num">${esc(fmtExpr(expr))}</div>` : "";
+    const len = shown.length, sz = len>17?" s3":len>14?" s2":len>11?" s1":"";
+    const txt = on&&fresh ? `<mark>${esc(shown)}</mark>` : esc(shown) + (on?'<span class="cursor"></span>':"");
     h+=`<div class="row${on?" on":""}" data-c="${c}">
-      <button class="cur" data-pick="${c}" aria-label="${esc(name)} 바꾸기">
-        <span class="flag">${flag}</span>
-        <span><div class="code">${c} <span class="caret">▼</span></div><div class="cname">${esc(name)}</div></span>
-      </button>
-      <div class="val" data-act="${c}">
+      <span class="flag">${flagImg(c)}</span>
+      <button class="cur" data-pick="${c}" aria-label="${esc(name)} 바꾸기"><span class="code">${c}</span><span class="caret"></span></button>
+      <div class="field">
+        <div class="unit num">${mine[c]&&c!==HOME?'<span class="mine">내 환율 </span>':""}${esc(unitLine(c))}</div>
         ${ex}
-        <div class="amt num">${esc(shown)}${on&&!fresh?'<span class="cursor"></span>':""}</div>
-        <div class="unit num">${mine[c]&&c!==HOME?'<span class="mine">내 환율</span>':""}${esc(unitLine(c))}</div>
+        <div class="amt num${sz}">${txt}</div>
       </div></div>`;
   }
-  h+=`<button class="manage-btn" id="manage">＋ 통화 추가 · 순서 · 내 환율</button>`;
+  h+=`<div class="manage-wrap"><button class="manage-btn" id="manage"><svg viewBox="0 0 24 24" fill="none" stroke="#2a2d2f" stroke-width="2.2" stroke-linecap="round"><path d="M3 6h13M3 11h13M3 16h7"/><path d="M14 20l1-3 6-6 2 2-6 6z"/></svg>통화 관리</button></div>`;
   listEl.innerHTML=h;
   updateStamp();
 }
@@ -295,7 +313,16 @@ function updateStamp(){
 }
 
 /* ---------- 이벤트 ---------- */
-document.getElementById("pad").addEventListener("click",e=>{const b=e.target.closest("[data-k]");if(b)press(b.dataset.k)});
+const opsEl=document.getElementById("ops");
+document.getElementById("padWrap").addEventListener("click",e=>{
+  const b=e.target.closest("[data-k]"); if(!b)return; const k=b.dataset.k;
+  if(k==="ops"){opsEl.hidden=!opsEl.hidden;return}
+  if(k==="refresh")return;
+  if(!opsEl.hidden)opsEl.hidden=true;
+  press(k);
+});
+document.getElementById("handle").addEventListener("click",()=>{document.getElementById("padWrap").classList.toggle("min");opsEl.hidden=true});
+document.getElementById("menu").addEventListener("click",()=>openManage());
 listEl.addEventListener("click",e=>{
   const p=e.target.closest("[data-pick]"); if(p){openPicker(p.dataset.pick);return}
   if(e.target.closest("#manage")){openManage();return}
@@ -327,7 +354,7 @@ function closeSheet(){root.innerHTML="";render()}
 function curItems(filter,selected,extra){
   const q=(filter||"").trim().toLowerCase();
   return Object.keys(CUR).filter(c=>!q||c.toLowerCase().includes(q)||CUR[c][1].includes(q))
-    .map(c=>`<button class="item${c===selected?" sel":""}" data-c="${c}"><span class="flag">${CUR[c][0]}</span>
+    .map(c=>`<button class="item${c===selected?" sel":""}" data-c="${c}"><span class="flag">${flagImg(c)}</span>
       <span class="nm"><b>${c}</b><small>${esc(CUR[c][1])}</small></span>${extra?extra(c):""}</button>`).join("");
 }
 function openPicker(cur){
@@ -345,7 +372,7 @@ function openPicker(cur){
 }
 function openManage(){
   const draw=q=>{
-    const sel=list.map((c,i)=>`<div class="item"><span class="flag">${CUR[c][0]}</span>
+    const sel=list.map((c,i)=>`<div class="item"><span class="flag">${flagImg(c)}</span>
       <span class="nm"><b>${c}</b><small>${esc(CUR[c][1])}${mine[c]&&c!==HOME?` · 내 환율 ${fmt(mine[c],HOME)}원`:""}</small></span>
       ${c!==HOME?`<button class="mini" data-rate="${c}" aria-label="${c} 내 환율 입력">✎</button>`:""}
       <button class="mini" data-up="${i}" ${i===0?"disabled":""} aria-label="위로">↑</button>
