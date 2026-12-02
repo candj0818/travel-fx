@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>여행 환율</title>
+<meta name="description" content="여행지에서 여러 통화를 한 번에 비교하는 환율 계산기">
+<meta name="theme-color" content="#13202b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="여행 환율">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+/* 한 화면 앱: 위 통화 목록(스크롤) + 아래 고정 키패드. 여권 잉크색 + 황동색 포인트 */
+:root{
+  --bg:#e9eef2; --surface:#ffffff; --surface-2:#f4f7f9; --ink:#13202b; --muted:#5d6b78;
+  --line:#d5dde4; --accent:#b8761f; --accent-soft:#f6e7cf; --active:#13202b; --active-fg:#ffffff;
+  --key:#ffffff; --key-fg:#13202b; --key-op:#f6e7cf; --key-op-fg:#7a4a0c; --key-c:#fbe3e0; --key-c-fg:#a3271a;
+  --warn:#a3271a; --ok:#2f7a4d; --shadow:0 1px 0 rgba(19,32,43,.08);
+  --f-ui:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;
+  --f-num:"SF Pro Display",-apple-system,"Roboto","Segoe UI",system-ui,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0c141a; --surface:#16212a; --surface-2:#1c2832; --ink:#e8eef3; --muted:#8c9bab;
+  --line:#26333e; --accent:#e0a04a; --accent-soft:#3a2b16; --active:#e8eef3; --active-fg:#0c141a;
+  --key:#1c2832; --key-fg:#e8eef3; --key-op:#3a2b16; --key-op-fg:#f2c07a; --key-c:#3d1d1a; --key-c-fg:#ff9b8f;
+  --warn:#ff9b8f; --ok:#7fd3a0; --shadow:none; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0c141a; --surface:#16212a; --surface-2:#1c2832; --ink:#e8eef3; --muted:#8c9bab;
+  --line:#26333e; --accent:#e0a04a; --accent-soft:#3a2b16; --active:#e8eef3; --active-fg:#0c141a;
+  --key:#1c2832; --key-fg:#e8eef3; --key-op:#3a2b16; --key-op-fg:#f2c07a; --key-c:#3d1d1a; --key-c-fg:#ff9b8f;
+  --warn:#ff9b8f; --ok:#7fd3a0; --shadow:none; color-scheme:dark}
+
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.4 var(--f-ui);overflow:hidden;
+  display:flex;flex-direction:column;
+  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+  user-select:none;-webkit-user-select:none}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.num{font-family:var(--f-num);font-variant-numeric:tabular-nums}
+
+/* 머리줄 */
+header{display:flex;align-items:center;gap:10px;padding:10px max(16px,env(safe-area-inset-right,0px)) 8px max(16px,env(safe-area-inset-left,0px))}
+header h1{margin:0;font-size:19px;font-weight:800;letter-spacing:-.02em}
+.stamp{flex:1;min-width:0;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stamp b{font-weight:600}
+.stamp.stale b{color:var(--warn)}
+.icon-btn{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--surface);box-shadow:var(--shadow)}
+.icon-btn svg{width:20px;height:20px}
+.spin svg{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* 통화 목록 */
+#list{flex:1;min-height:0;overflow-y:auto;padding:2px max(12px,env(safe-area-inset-right,0px)) 10px max(12px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:6px;overscroll-behavior:contain}
+.row{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:10px;padding:10px 12px;border-radius:16px;background:var(--surface);box-shadow:var(--shadow);min-height:64px}
+.row.on{background:var(--active);color:var(--active-fg)}
+.cur{display:flex;align-items:center;gap:8px;padding:4px 2px;border-radius:10px}
+.flag{font-size:28px;line-height:1;width:34px;text-align:center}
+.code{font-weight:800;font-size:18px;letter-spacing:.02em;line-height:1.1}
+.cname{font-size:11px;color:var(--muted);line-height:1.2;max-width:72px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row.on .cname{color:inherit;opacity:.7}
+.cur .caret{font-size:10px;opacity:.5}
+.val{min-width:0;text-align:right;display:flex;flex-direction:column;align-items:flex-end}
+.amt{font-size:26px;font-weight:600;letter-spacing:-.01em;line-height:1.15;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row.on .amt{color:var(--accent)}
+.expr{font-size:13px;opacity:.75;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-height:0}
+.unit{font-size:11.5px;color:var(--muted);white-space:nowrap}
+.row.on .unit{color:inherit;opacity:.65}
+.mine{display:inline-block;font-size:10px;font-weight:700;color:var(--key-op-fg);background:var(--key-op);border-radius:6px;padding:1px 5px;margin-right:4px;vertical-align:1px}
+.cursor{display:inline-block;width:2px;height:.9em;background:currentColor;margin-left:2px;vertical-align:-2px;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.manage-btn{margin-top:4px;padding:12px;border-radius:14px;border:1.5px dashed var(--line);color:var(--muted);font-weight:600}
+
+/* 키패드 */
+#pad{flex:none;background:var(--surface-2);border-top:1px solid var(--line);padding:8px max(10px,env(safe-area-inset-right,0px)) 8px max(10px,env(safe-area-inset-left,0px));
+  display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.k{height:clamp(46px,7.2vh,62px);border-radius:14px;background:var(--key);color:var(--key-fg);font-family:var(--f-num);font-size:24px;font-weight:500;box-shadow:var(--shadow)}
+.k:active{transform:scale(.96);filter:brightness(.93)}
+.k.op{background:var(--key-op);color:var(--key-op-fg);font-size:24px;font-weight:600}
+.k.c{background:var(--key-c);color:var(--key-c-fg);font-weight:700;font-size:20px}
+.k.eq{background:var(--active);color:var(--active-fg)}
+.k svg{width:24px;height:24px;vertical-align:middle}
+
+/* 바텀시트 */
+.sheet-bg{position:fixed;inset:0;background:rgba(5,10,14,.45);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--bg);width:100%;max-width:560px;max-height:88%;border-radius:20px 20px 0 0;display:flex;flex-direction:column;
+  padding:8px max(16px,env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));animation:up .18s ease-out}
+@keyframes up{from{transform:translateY(30px);opacity:.4}}
+.grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:2px auto 8px}
+.sheet h2{margin:0 0 4px;font-size:18px}
+.sheet .sub{margin:0 0 10px;font-size:13px;color:var(--muted)}
+.sheet-head{display:flex;align-items:center;gap:8px}
+.sheet-head h2{flex:1}
+.done{padding:8px 14px;border-radius:10px;background:var(--active);color:var(--active-fg);font-weight:700}
+.search{width:100%;padding:11px 12px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;margin-bottom:8px;user-select:text}
+.scroll{overflow-y:auto;min-height:0;flex:1;display:flex;flex-direction:column;gap:4px}
+.item{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:12px;background:var(--surface);text-align:left;width:100%}
+.item .flag{font-size:24px;width:30px}
+.item .nm{flex:1;min-width:0}
+.item .nm small{display:block;color:var(--muted);font-size:12px}
+.item.sel{outline:2px solid var(--accent)}
+.mini{width:34px;height:34px;border-radius:10px;background:var(--surface-2);display:grid;place-items:center;font-size:16px}
+.mini:disabled{opacity:.3}
+.tag{font-size:12px;color:var(--accent);font-weight:700}
+.sec{font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.06em;margin:10px 2px 4px}
+.rate-in{display:flex;align-items:center;gap:8px;margin:6px 0 10px;flex-wrap:wrap}
+.rate-in input{flex:1;min-width:120px;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:600 20px var(--f-num);text-align:right;user-select:text}
+.btn-row{display:flex;gap:8px}
+.btn{flex:1;padding:12px;border-radius:12px;background:var(--surface);font-weight:700}
+.btn.pri{background:var(--active);color:var(--active-fg)}
+.hint{font-size:12.5px;color:var(--muted);margin:0 0 8px}
+.toast{position:fixed;left:50%;bottom:calc(30% + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--active);color:var(--active-fg);padding:9px 14px;border-radius:10px;font-size:13px;z-index:30;pointer-events:none;max-width:calc(100% - 32px)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>여행 환율</h1>
+  <div class="stamp" id="stamp">환율 불러오는 중…</div>
+  <button class="icon-btn" id="refresh" aria-label="환율 새로고침">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 4v5h-5"/></svg>
+  </button>
+</header>
+
+<main id="list" aria-live="polite"></main>
+
+<div id="pad" role="group" aria-label="숫자 키패드">
+  <button class="k c" data-k="C">C</button>
+  <button class="k" data-k="7">7</button><button class="k" data-k="8">8</button><button class="k" data-k="9">9</button>
+  <button class="k op" data-k="/" aria-label="나누기">÷</button>
+  <button class="k" data-k="back" aria-label="지우기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 5H9l-6 7 6 7h12z"/><path d="M17 9l-6 6M11 9l6 6"/></svg></button>
+  <button class="k" data-k="4">4</button><button class="k" data-k="5">5</button><button class="k" data-k="6">6</button>
+  <button class="k op" data-k="*" aria-label="곱하기">×</button>
+  <button class="k op" data-k="000" style="font-size:18px">000</button>
+  <button class="k" data-k="1">1</button><button class="k" data-k="2">2</button><button class="k" data-k="3">3</button>
+  <button class="k op" data-k="-" aria-label="빼기">−</button>
+  <button class="k eq" data-k="=" aria-label="계산">=</button>
+  <button class="k" data-k="0">0</button><button class="k" data-k="00" style="font-size:20px">00</button><button class="k" data-k=".">.</button>
+  <button class="k op" data-k="+" aria-label="더하기">+</button>
+</div>
+
+<div id="sheetRoot"></div>
+
+<script>
+/* ---------- 통화 사전 ---------- */
+const CUR = {
+  KRW:["🇰🇷","대한민국 원",0], USD:["🇺🇸","미국 달러",2], JPY:["🇯🇵","일본 엔",0], EUR:["🇪🇺","유로",2],
+  CNY:["🇨🇳","중국 위안",2], VND:["🇻🇳","베트남 동",0], THB:["🇹🇭","태국 바트",2], TWD:["🇹🇼","대만 달러",0],
+  HKD:["🇭🇰","홍콩 달러",2], MOP:["🇲🇴","마카오 파타카",2], SGD:["🇸🇬","싱가포르 달러",2], PHP:["🇵🇭","필리핀 페소",2],
+  MYR:["🇲🇾","말레이시아 링깃",2], IDR:["🇮🇩","인도네시아 루피아",0], KHR:["🇰🇭","캄보디아 리엘",0], LAK:["🇱🇦","라오스 킵",0],
+  MNT:["🇲🇳","몽골 투그릭",0], INR:["🇮🇳","인도 루피",2], NPR:["🇳🇵","네팔 루피",2], LKR:["🇱🇰","스리랑카 루피",2],
+  MVR:["🇲🇻","몰디브 루피야",2], AUD:["🇦🇺","호주 달러",2], NZD:["🇳🇿","뉴질랜드 달러",2], GBP:["🇬🇧","영국 파운드",2],
+  CHF:["🇨🇭","스위스 프랑",2], CZK:["🇨🇿","체코 코루나",2], HUF:["🇭🇺","헝가리 포린트",0], PLN:["🇵🇱","폴란드 즈워티",2],
+  SEK:["🇸🇪","스웨덴 크로나",2], NOK:["🇳🇴","노르웨이 크로네",2], DKK:["🇩🇰","덴마크 크로네",2], ISK:["🇮🇸","아이슬란드 크로나",0],
+  TRY:["🇹🇷","튀르키예 리라",2], AED:["🇦🇪","UAE 디르함",2], EGP:["🇪🇬","이집트 파운드",2], CAD:["🇨🇦","캐나다 달러",2],
+  MXN:["🇲🇽","멕시코 페소",2], BRL:["🇧🇷","브라질 헤알",2], KZT:["🇰🇿","카자흐스탄 텡게",0], UZS:["🇺🇿","우즈베키스탄 숨",0],
+  RUB:["🇷🇺","러시아 루블",2], ZAR:["🇿🇦","남아공 랜드",2], GEL:["🇬🇪","조지아 라리",2]
+};
+const HOME = "KRW";
+
+/* 내장 환율(첫 실행·오프라인용) — 1 USD 당 단위 */
+const SEED = /*SEED*/{"time":1796169752000,"rates":{"USD":1,"AED":3.6725,"AFN":66.860331,"ALL":82.27726,"AMD":360.003759,"ANG":1.79,"AOA":930.141076,"ARS":1619.2463,"AUD":1.508735,"AWG":1.79,"AZN":1.700958,"BAM":1.798084,"BBD":2,"BDT":125.670408,"BGN":1.798084,"BHD":0.376,"BIF":3009.554097,"BMD":1,"BND":1.291886,"BOB":11.910393,"BRL":5.566386,"BSD":1,"BTN":92.597883,"BWP":14.579481,"BYN":3.006458,"BZD":2,"CAD":1.426232,"CDF":2274.781974,"CHF":0.845483,"CLF":0.026201,"CLP":1035.636781,"CNH":6.663421,"CNY":6.677358,"COP":3511.605373,"CRC":444.019116,"CUP":24,"CVE":101.371667,"CZK":22.390126,"DJF":177.721,"DKK":6.852968,"DOP":60.522289,"DZD":137.623213,"EGP":54.078397,"ERN":15,"ETB":161.674076,"EUR":0.919351,"FJD":2.299185,"FKP":0.767412,"FOK":6.852961,"GBP":0.767414,"GEL":2.590066,"GGP":0.767412,"GHS":11.913538,"GIP":0.767412,"GMD":74.807612,"GNF":8855.18397,"GTQ":7.653669,"GYD":209.162662,"HKD":7.838694,"HNL":26.915914,"HRK":6.926811,"HTG":131.178381,"HUF":338.99227,"IDR":18359.474467,"ILS":3.250861,"IMP":0.767412,"INR":92.593225,"IQD":1515.411233,"IRR":1863813.819082,"ISK":125.833589,"JEP":0.767412,"JMD":158.208448,"JOD":0.709,"JPY":160.36042,"KES":130.166041,"KGS":87.46425,"KHR":4067.825502,"KID":1.508011,"KMF":452.288496,"KRW":1327.176888,"KWD":0.309457,"KYD":0.833333,"KZT":454.057844,"LAK":22445.288954,"LBP":89500,"LKR":332.751125,"LRD":164.035336,"LSL":17.401984,"LYD":6.480163,"MAD":10.072848,"MDL":18.4557,"MGA":4602.813552,"MKD":56.02582,"MMK":2102.450259,"MNT":3590.544573,"MOP":8.073756,"MRU":40.765495,"MUR":47.126097,"MVR":15.446516,"MWK":1744.735711,"MXN":19.645526,"MYR":4.132666,"MZN":63.714824,"NAD":17.401984,"NGN":1366.701409,"NIO":36.837454,"NOK":9.81403,"NPR":148.156612,"NZD":1.844156,"OMR":0.384497,"PAB":1,"PEN":3.478704,"PGK":4.555742,"PHP":63.865069,"PKR":276.750176,"PLN":4.084623,"PYG":6384.997412,"QAR":3.64,"RON":4.902216,"RSD":107.856972,"RUB":82.781655,"RWF":1482.434338,"SAR":3.75,"SBD":8.056859,"SCR":14.0986,"SDG":449.133784,"SEK":10.297565,"SGD":1.2919,"SHP":0.767412,"SLE":22.966494,"SLL":22966.494237,"SOS":571.427925,"SRD":37.421435,"SSP":6100.884332,"STN":22.523973,"SYP":121.778272,"SZL":17.401984,"THB":33.896646,"TJS":9.289759,"TMT":3.499971,"TND":3.074352,"TOP":2.430985,"TRY":50.838001,"TTD":6.755285,"TVD":1.508011,"TWD":32.903759,"TZS":2679.955766,"UAH":45.155332,"UGX":4192.801514,"UYU":40.73759,"UZS":11987.899916,"VES":932.0864,"VND":25971.157624,"VUV":121.865417,"WST":2.805705,"XAF":603.051328,"XCD":2.7,"XCG":1.79,"XDR":0.744745,"XOF":603.051328,"XPF":109.707376,"YER":236.736572,"ZAR":17.402059,"ZMW":20.968134,"ZWG":26.589,"ZWL":26.589}}/*END*/;
+
+/* ---------- 상태 ---------- */
+const store = {
+  get(k,d){try{const v=localStorage.getItem("fx_"+k);return v==null?d:JSON.parse(v)}catch(e){return d}},
+  set(k,v){try{localStorage.setItem("fx_"+k,JSON.stringify(v))}catch(e){}}
+};
+let rates = store.get("rates", null) || SEED;        // {time, rates}
+let list  = store.get("list", ["KRW","VND","USD","JPY","NZD"]).filter(c=>CUR[c]);
+let mine  = store.get("mine", {});                     // {CODE: 1 CODE 당 원화}
+let active = store.get("active", list[1]||list[0]);
+let expr  = store.get("expr", "100000");
+if(!list.includes(active)) active = list[0];
+let fresh = true;   // 다음 숫자 입력 시 기존 값 덮어쓰기
+
+/* ---------- 환율 ---------- */
+function perUSD(c){
+  if(mine[c] && c!==HOME && rates.rates[HOME]) return rates.rates[HOME]/mine[c];
+  return rates.rates[c];
+}
+function convert(v, from, to){
+  const a=perUSD(from), b=perUSD(to);
+  if(!a||!b) return NaN;
+  return v / a * b;
+}
+async function fetchRates(manual){
+  const btn=document.getElementById("refresh"); btn.classList.add("spin");
+  const tries=[
+    async()=>{const r=await fetch("https://open.er-api.com/v6/latest/USD",{cache:"no-store"});const j=await r.json();
+      if(j.result!=="success")throw 0;return {time:j.time_last_update_unix*1000,rates:j.rates}},
+    async()=>{const r=await fetch("https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.json",{cache:"no-store"});const j=await r.json();
+      const o={};for(const k in j.usd)o[k.toUpperCase()]=j.usd[k];return {time:Date.parse(j.date+"T00:00:00Z"),rates:o}}
+  ];
+  for(const t of tries){
+    try{const r=await t(); if(r.rates&&r.rates.KRW){rates=r;store.set("rates",r);store.set("checked",Date.now());
+      btn.classList.remove("spin");render(); if(manual)toast("최신 환율로 바꿨어요");return}}catch(e){}
+  }
+  btn.classList.remove("spin"); updateStamp();
+  if(manual) toast("인터넷에 연결할 수 없어요. 저장된 환율로 계산합니다.");
+}
+
+/* ---------- 계산식 ---------- */
+const OPS="+-*/";
+function evalExpr(s){
+  const t=s.match(/(\d*\.?\d+|\d+\.|[+\-*/])/g)||[];
+  const out=[], ops=[]; const prec={"+":1,"-":1,"*":2,"/":2};
+  const apply=()=>{const o=ops.pop(),b=out.pop(),a=out.pop();out.push(o==="+"?a+b:o==="-"?a-b:o==="*"?a*b:a/b)};
+  let expectNum=true;
+  for(const x of t){
+    if(OPS.includes(x)){ if(expectNum) continue; while(ops.length&&prec[ops.at(-1)]>=prec[x])apply(); ops.push(x); expectNum=true; }
+    else { out.push(parseFloat(x)); expectNum=false; }
+  }
+  if(expectNum&&ops.length) ops.pop();
+  while(ops.length&&out.length>=2)apply();
+  const v=out[0]; return (v==null||!isFinite(v))?0:v;
+}
+const hasOp=s=>/[+\-*/]/.test(s.replace(/^-/,""));
+function press(k){
+  if(k==="C"){expr="0";fresh=false}
+  else if(k==="back"){expr=fresh?"0":(expr.length>1?expr.slice(0,-1):"0");fresh=false}
+  else if(k==="="){const v=evalExpr(expr);expr=trimNum(v,CUR[active][2]+2);fresh=true}
+  else if(OPS.includes(k)){ if(OPS.includes(expr.at(-1))) expr=expr.slice(0,-1)+k; else expr+=k; fresh=false }
+  else { // 숫자, 000, 00, .
+    if(fresh){expr="0";fresh=false}
+    const seg=expr.split(/[+\-*/]/).at(-1);
+    if(k==="."){ if(seg.includes("."))return; expr+= seg===""?"0.":"."; }
+    else if(seg==="0" && !k.startsWith("0")) expr=expr.slice(0,-1)+k;
+    else if(seg==="0") return;
+    else if(seg==="" && k.startsWith("0")) expr+="0";
+    else { if(seg.replace(".","").length>=15)return; expr+=k; }
+  }
+  store.set("expr",expr); render();
+}
+function trimNum(v,d){return String(Math.round(v*10**d)/10**d)}
+
+/* ---------- 표시 ---------- */
+function fmt(v,c){
+  if(!isFinite(v)) return "—";
+  let d=CUR[c][2];
+  const a=Math.abs(v);
+  if(a>0 && a<1) d=Math.max(d,4); else if(a<100 && d===0) d=2;
+  return v.toLocaleString("ko-KR",{maximumFractionDigits:d,minimumFractionDigits:0});
+}
+function fmtExpr(s){
+  return s.replace(/\d+(\.\d*)?/g,m=>{const [i,f]=m.split(".");return Number(i).toLocaleString("ko-KR")+(f!==undefined?"."+f:"")})
+          .replace(/\*/g," × ").replace(/\//g," ÷ ").replace(/\+/g," + ").replace(/-/g," − ");
+}
+function unitLine(c){
+  // 활성 통화가 원화면 "1 X = n원", 아니면 "1 활성 = n X"
+  if(c===HOME) return "";
+  const n=unitN(c);
+  return `${n.toLocaleString("ko-KR")} ${c} = ${fmt(convert(n,c,HOME),HOME)} 원`;
+}
+function unitN(c){
+  return ["VND","IDR","LAK","UZS"].includes(c)?10000:["KHR","MNT"].includes(c)?1000:["JPY","HUF","KZT","ISK","TWD"].includes(c)?100:1;
+}
+const listEl=document.getElementById("list");
+function esc(s){return String(s).replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]))}
+function render(){
+  const v=evalExpr(expr);
+  let h="";
+  for(const c of list){
+    const [flag,name]=CUR[c]; const on=c===active;
+    const shown = on ? (hasOp(expr)?fmt(v,c):fmtExpr(expr)) : fmt(convert(v,active,c),c);
+    const ex = on && hasOp(expr) ? `<div class="expr num">${esc(fmtExpr(expr))}</div>` : "";
+    h+=`<div class="row${on?" on":""}" data-c="${c}">
+      <button class="cur" data-pick="${c}" aria-label="${esc(name)} 바꾸기">
+        <span class="flag">${flag}</span>
+        <span><div class="code">${c} <span class="caret">▼</span></div><div class="cname">${esc(name)}</div></span>
+      </button>
+      <div class="val" data-act="${c}">
+        ${ex}
+        <div class="amt num">${esc(shown)}${on&&!fresh?'<span class="cursor"></span>':""}</div>
+        <div class="unit num">${mine[c]&&c!==HOME?'<span class="mine">내 환율</span>':""}${esc(unitLine(c))}</div>
+      </div></div>`;
+  }
+  h+=`<button class="manage-btn" id="manage">＋ 통화 추가 · 순서 · 내 환율</button>`;
+  listEl.innerHTML=h;
+  updateStamp();
+}
+function updateStamp(){
+  const el=document.getElementById("stamp");
+  if(!rates.time){el.textContent="환율 정보 없음 · 새로고침을 눌러 주세요";el.className="stamp stale";return}
+  const d=new Date(rates.time), age=(Date.now()-rates.time)/36e5;
+  const s=`${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`;
+  el.className="stamp"+(age>48?" stale":"");
+  el.innerHTML=`기준 <b>${s}</b>${age>48?" · 오래된 환율":""}${navigator.onLine?"":" · 오프라인"}`;
+}
+
+/* ---------- 이벤트 ---------- */
+document.getElementById("pad").addEventListener("click",e=>{const b=e.target.closest("[data-k]");if(b)press(b.dataset.k)});
+listEl.addEventListener("click",e=>{
+  const p=e.target.closest("[data-pick]"); if(p){openPicker(p.dataset.pick);return}
+  if(e.target.closest("#manage")){openManage();return}
+  const r=e.target.closest(".row"); if(!r)return;
+  const c=r.dataset.c; if(c===active)return;
+  // 현재 보이는 값을 새 기준 통화의 입력값으로 이어받기
+  const v=convert(evalExpr(expr),active,c);
+  active=c; expr=isFinite(v)?trimNum(v,CUR[c][2]):"0"; fresh=true;
+  store.set("active",active); store.set("expr",expr); render();
+});
+document.getElementById("refresh").addEventListener("click",()=>fetchRates(true));
+document.addEventListener("keydown",e=>{
+  if(document.getElementById("sheetRoot").firstChild)return;
+  const m={Enter:"=",Backspace:"back",Escape:"C",Delete:"C"};
+  const k=m[e.key]||e.key; if(/^[0-9.+\-*/=]$/.test(k)||k==="back"||k==="C"){e.preventDefault();press(k)}
+});
+window.addEventListener("online",()=>fetchRates(false));
+window.addEventListener("offline",updateStamp);
+
+/* ---------- 시트 ---------- */
+const root=document.getElementById("sheetRoot");
+function openSheet(html,onClick,onInput){
+  root.innerHTML=`<div class="sheet-bg"><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${html}</div></div>`;
+  const bg=root.firstChild;
+  bg.addEventListener("click",e=>{if(e.target===bg)closeSheet();else onClick&&onClick(e)});
+  if(onInput) bg.addEventListener("input",onInput);
+}
+function closeSheet(){root.innerHTML="";render()}
+function curItems(filter,selected,extra){
+  const q=(filter||"").trim().toLowerCase();
+  return Object.keys(CUR).filter(c=>!q||c.toLowerCase().includes(q)||CUR[c][1].includes(q))
+    .map(c=>`<button class="item${c===selected?" sel":""}" data-c="${c}"><span class="flag">${CUR[c][0]}</span>
+      <span class="nm"><b>${c}</b><small>${esc(CUR[c][1])}</small></span>${extra?extra(c):""}</button>`).join("");
+}
+function openPicker(cur){
+  const draw=q=>curItems(q,cur,c=>list.includes(c)&&c!==cur?'<span class="tag">목록에 있음</span>':"");
+  openSheet(`<div class="sheet-head"><h2>${cur} 대신 볼 통화</h2><button class="done" data-close>닫기</button></div>
+    <input class="search" id="q1" placeholder="나라 이름이나 코드 검색 (예: 태국, THB)" autocomplete="off">
+    <div class="scroll" id="pl">${draw("")}</div>`,
+    e=>{ if(e.target.closest("[data-close]"))return closeSheet();
+      const b=e.target.closest(".item"); if(!b)return; const c=b.dataset.c;
+      const i=list.indexOf(cur), j=list.indexOf(c);
+      if(j>=0){list[j]=cur} list[i]=c;
+      if(active===cur)active=c; else if(active===c)active=cur;
+      store.set("list",list);store.set("active",active);closeSheet(); },
+    e=>{document.getElementById("pl").innerHTML=draw(e.target.value)});
+}
+function openManage(){
+  const draw=q=>{
+    const sel=list.map((c,i)=>`<div class="item"><span class="flag">${CUR[c][0]}</span>
+      <span class="nm"><b>${c}</b><small>${esc(CUR[c][1])}${mine[c]&&c!==HOME?` · 내 환율 ${fmt(mine[c],HOME)}원`:""}</small></span>
+      ${c!==HOME?`<button class="mini" data-rate="${c}" aria-label="${c} 내 환율 입력">✎</button>`:""}
+      <button class="mini" data-up="${i}" ${i===0?"disabled":""} aria-label="위로">↑</button>
+      <button class="mini" data-del="${i}" ${list.length<=2?"disabled":""} aria-label="빼기">✕</button></div>`).join("");
+    const rest=curItems(q,null).replace(/<button class="item" data-c="(\w+)"/g,(m,c)=>list.includes(c)?'<button hidden class="item" data-c="'+c+'"':m);
+    return `<div class="sec">보는 통화 (${list.length})</div>${sel}<div class="sec">추가하기</div>
+      <input class="search" id="q2" placeholder="나라 이름이나 코드 검색" autocomplete="off" value="${esc(q)}">${rest}`;
+  };
+  let q="";
+  openSheet(`<div class="sheet-head"><h2>통화 관리</h2><button class="done" data-close>완료</button></div>
+    <p class="sub">✎ 를 눌러 환전소에서 받은 실제 환율을 넣으면 그 값으로 계산해요.</p>
+    <div class="scroll" id="ml">${draw(q)}</div>`,
+    e=>{
+      if(e.target.closest("[data-close]"))return closeSheet();
+      const t=e.target.closest("button"); if(!t)return; const d=t.dataset;
+      if(d.rate){openRate(d.rate);return}
+      if(d.up){const i=+d.up;[list[i-1],list[i]]=[list[i],list[i-1]]}
+      else if(d.del){const i=+d.del;const [c]=list.splice(i,1);if(active===c)active=list[0]}
+      else if(d.c && !list.includes(d.c)){list.push(d.c);toast(`${d.c} 추가`)}
+      else return;
+      store.set("list",list);store.set("active",active);
+      const sc=document.getElementById("ml"),top=sc.scrollTop;sc.innerHTML=draw(q);sc.scrollTop=top;
+    },
+    e=>{ if(e.target.id!=="q2")return; q=e.target.value;
+      const sc=document.getElementById("ml");sc.innerHTML=draw(q);const inp=document.getElementById("q2");inp.focus();inp.setSelectionRange(q.length,q.length)});
+}
+function openRate(c){
+  const market=rates.rates[c]?rates.rates[HOME]/rates.rates[c]:NaN;
+  const n=unitN(c);
+  const cur=mine[c]?mine[c]*n:"";
+  openSheet(`<h2>${CUR[c][0]} ${c} 내 환율</h2>
+    <p class="hint">시장 환율: ${n.toLocaleString("ko-KR")} ${c} = ${fmt(market*n,HOME)}원. 환전소·카드 환율이 다르면 여기에 넣으세요.</p>
+    <div class="rate-in"><span class="num"><b>${n.toLocaleString("ko-KR")} ${c} =</b></span>
+      <input id="ri" inputmode="decimal" value="${cur?trimNum(cur,4):""}" placeholder="${trimNum(market*n,2)}"><b>원</b></div>
+    <div class="btn-row"><button class="btn" data-clear>시장 환율 사용</button><button class="btn pri" data-save>저장</button></div>`,
+    e=>{
+      if(e.target.closest("[data-clear]")){delete mine[c];store.set("mine",mine);openManage();return}
+      if(e.target.closest("[data-save]")){
+        const v=parseFloat(document.getElementById("ri").value.replace(/,/g,""));
+        if(!(v>0)){toast("숫자를 넣어 주세요");return}
+        mine[c]=v/n;store.set("mine",mine);toast(`${c} 내 환율 저장`);openManage();
+      }
+    });
+  setTimeout(()=>document.getElementById("ri")?.focus(),50);
+}
+let tt;function toast(m){clearTimeout(tt);document.querySelectorAll(".toast").forEach(x=>x.remove());
+  const d=document.createElement("div");d.className="toast";d.textContent=m;document.body.appendChild(d);tt=setTimeout(()=>d.remove(),1800)}
+
+/* ---------- 시작 ---------- */
+render();
+const checked=store.get("checked",0);
+if(Date.now()-checked>30*60*1000||!store.get("rates",null)) fetchRates(false);
+if("serviceWorker" in navigator && location.protocol==="https:") navigator.serviceWorker.register("sw.js").catch(()=>{});
+</script>
+</body>
+</html>
